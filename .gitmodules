@@ -1,0 +1,6 @@
+[submodule "ros2_astra_camera"]
+	path = ros2_astra_camera
+	url = https://github.com/KavenYau/ros2_astra_camera.git
+[submodule "sllidar_ros2"]
+	path = sllidar_ros2
+	url = https://github.com/Slamtec/sllidar_ros2.git
