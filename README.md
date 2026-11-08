@@ -1,6 +1,6 @@
 # autonomous_vehicle
 
-ROS 2 packages for the autonomous vehicle project....
+ROS 2 packages for the autonomous vehicle project..
 
 | Folder | What it is |
 |---|---|
