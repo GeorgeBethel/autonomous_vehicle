@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Road centre points from a colour lane mask, logged to CSV with velocity and steering.
 
 Mask colours: green = drivable area, red = left lane line, blue = right lane line.
