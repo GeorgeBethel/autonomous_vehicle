@@ -1,0 +1,13 @@
+road_centerline:
+  ros__parameters:
+    mask_topic: /yolo_mask
+    velocity_topic: /car/v
+    steering_topic: /car/theta
+    points_topic: /road/center_points
+    debug_topic: /road/debug_image
+    csv_dir: ~/road_logs
+    num_points: 4
+    near_y_fraction: 0.85         # P1 row, as a fraction of image height
+    point_spacing_px: 50
+    max_extension_px: 160         # how far a lane line may be extended
+    max_telemetry_age_sec: 1.0    # older readings are logged as NaN
