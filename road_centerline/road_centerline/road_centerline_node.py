@@ -1,6 +1,6 @@
-"""Road centre points from a colour lane mask, logged to CSV with velocity and steering.
+"""Road center points from a color lane mask, logged to CSV with velocity and steering.
 
-Mask colours: green = drivable area, red = left lane line, blue = right lane line.
+Mask colors: green = drivable area, red = left lane line, blue = right lane line.
 
 Each point is halfway between the left and right lines. Where a line has left
 the frame, it is extended in a straight line from its nearest visible part.
@@ -147,7 +147,7 @@ class RoadCenterlineNode(Node):
         return width if width > 0 else math.nan
 
     def find_points(self, mask):
-        """List of (x, y, left_x, right_x). x is NaN where no centre can be found."""
+        """List of (x, y, left_x, right_x). x is NaN where no center can be found."""
         left = self.find_line(mask, LEFT_BGR)
         right = self.find_line(mask, RIGHT_BGR)
         self.measure_lane_width(left, right)
