@@ -1,6 +1,6 @@
 road_centerline:
   ros__parameters:
-    mask_topic: /yolo_mask
+    mask_topic: /road_seg/drivable_mask
     velocity_topic: /car/v
     steering_topic: /car/theta
     points_topic: /road/center_points
