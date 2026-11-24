@@ -4,11 +4,10 @@ Mask: white (any nonzero value) = drivable road, black = everything else.
 
 In each sample row, the point is placed in the middle of the widest stretch of
 road. Where the road runs off the side of the image, the image side is used as
-the road's edge. A point is NaN only if that row has no road at all.
+the road's edge. A point's x is 0 if that row has no road at all.
 """
 
 import csv
-import math
 from datetime import datetime
 from pathlib import Path
 
@@ -21,13 +20,13 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 from std_msgs.msg import Float32, Float32MultiArray
 
-DRAW_DEBUG = False          # False skips drawing and publishing the debug image
+DRAW_DEBUG = True          # False skips drawing and publishing the debug image
 
 
 class RoadCenterlineNode(Node):
     def __init__(self):
         super().__init__('road_centerline')
-        self.declare_parameter('mask_topic', '/road_seg/drivable_mask')
+        self.declare_parameter('mask_topic', '/yolo_mask')
         self.declare_parameter('velocity_topic', '/car/v')
         self.declare_parameter('steering_topic', '/car/theta')
         self.declare_parameter('points_topic', '/road/center_points')
@@ -36,7 +35,7 @@ class RoadCenterlineNode(Node):
         self.declare_parameter('num_points', 4)
         self.declare_parameter('near_y_fraction', 0.85)      # P1 row, as a fraction of image height
         self.declare_parameter('point_spacing_px', 50)
-        self.declare_parameter('max_telemetry_age_sec', 1.0)  # older readings are logged as NaN
+        self.declare_parameter('max_telemetry_age_sec', 1.0)  # older readings are logged as 0
         p = lambda name: self.get_parameter(name).value
 
         self.num_points = int(p('num_points'))
@@ -45,8 +44,8 @@ class RoadCenterlineNode(Node):
         self.max_age = float(p('max_telemetry_age_sec'))
 
         self.bridge = CvBridge()
-        self.velocity = (math.nan, None)   # (value, time received)
-        self.steering = (math.nan, None)
+        self.velocity = (0.0, None)        # (value, time received)
+        self.steering = (0.0, None)
         self.last_frame_info = {}          # extra values that are not written to the CSV
 
         # A new CSV file for every run.
@@ -80,18 +79,18 @@ class RoadCenterlineNode(Node):
         self.steering = (msg.data, self.now())
 
     def fresh_value(self, reading, frame_time):
-        """Return (value, age). The value is NaN if missing or too old."""
+        """Return (value, age). The value is 0 if missing or too old."""
         value, received = reading
         if received is None:
-            return math.nan, math.nan
+            return 0.0, 0.0
         age = frame_time - received
         if age > self.max_age:
-            return math.nan, age
+            return 0.0, age
         return value, age
 
     # ---------------------------------------------------------------- points
     def find_points(self, mask):
-        """List of (x, y, left_x, right_x). x is NaN where the row has no road."""
+        """List of (x, y, left_x, right_x). x, left_x and right_x are 0 where the row has no road."""
         road = mask > 0
         y_near = int((mask.shape[0] - 1) * self.near_y_fraction)
         points = []
@@ -99,7 +98,7 @@ class RoadCenterlineNode(Node):
             y = y_near - i * self.spacing
             xs = np.flatnonzero(road[y]) if y >= 0 else []
             if len(xs) == 0:
-                points.append((math.nan, y, math.nan, math.nan))
+                points.append((0.0, y, 0.0, 0.0))
                 continue
             # Split the row into separate stretches of road and keep the widest.
             stretches = np.split(xs, np.flatnonzero(np.diff(xs) > 1) + 1)
@@ -115,11 +114,10 @@ class RoadCenterlineNode(Node):
         previous = None
         for i, (x, y, xl, xr) in enumerate(points):
             cv2.line(debug, (0, y), (debug.shape[1] - 1, y), (60, 220, 220), 1)
-            for edge in (xl, xr):
-                if math.isfinite(edge):
-                    cv2.circle(debug, (int(edge), y), 4, (255, 255, 255), -1)
-            if not math.isfinite(x):
+            if xr == 0:              # no road in this row
                 continue
+            for edge in (xl, xr):
+                cv2.circle(debug, (int(edge), y), 4, (255, 255, 255), -1)
             point = (int(x), y)
             cv2.circle(debug, point, 7, (0, 255, 255), -1)
             cv2.putText(debug, f'P{i + 1}', (point[0] + 9, y - 9),
