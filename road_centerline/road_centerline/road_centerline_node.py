@@ -27,7 +27,7 @@ DRAW_DEBUG = False          # False skips drawing and publishing the debug image
 class RoadCenterlineNode(Node):
     def __init__(self):
         super().__init__('road_centerline')
-        self.declare_parameter('mask_topic', '/yolo_mask')
+        self.declare_parameter('mask_topic', '/road_seg/drivable_mask')
         self.declare_parameter('velocity_topic', '/car/v')
         self.declare_parameter('steering_topic', '/car/theta')
         self.declare_parameter('points_topic', '/road/center_points')
