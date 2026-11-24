@@ -21,7 +21,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import Float32, Float32MultiArray
 
-DRAW_DEBUG = True          # False skips drawing and publishing the debug image
+DRAW_DEBUG = False          # False skips drawing and publishing the debug image
 MAX_PAIR_GAP_SEC = 0.05    # left and right masks this close in time are treated as one frame
 
 
