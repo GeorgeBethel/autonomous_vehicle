@@ -1,12 +1,10 @@
 """Road center points from a drivable-area mask, logged to CSV with velocity and steering.
 
-Mask: white = drivable road, black = everything else.
+Mask: white (any nonzero value) = drivable road, black = everything else.
 
-Each point is halfway between the left and right edges of the road. Near the
-car the road is usually wider than the image, so an edge touching the side of
-the image is not a real edge. There, the edge is extended in a straight line
-from the nearest rows where it is visible. If only one edge is visible, the
-other is placed one road width away, using the width measured on earlier frames.
+In each sample row, the point is placed in the middle of the widest stretch of
+road. Where the road runs off the side of the image, the image side is used as
+the road's edge. A point is NaN only if that row has no road at all.
 """
 
 import csv
@@ -23,9 +21,6 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 from std_msgs.msg import Float32, Float32MultiArray
 
-MIN_EDGE_ROWS = 10         # an edge must be visible in at least this many rows
-EXTEND_FIT_ROWS = 40       # rows at the end of an edge used to extend it
-BORDER_MARGIN = 2          # an edge this close to the image side is the frame, not the road
 DRAW_DEBUG = False          # False skips drawing and publishing the debug image
 
 
@@ -41,20 +36,17 @@ class RoadCenterlineNode(Node):
         self.declare_parameter('num_points', 4)
         self.declare_parameter('near_y_fraction', 0.85)      # P1 row, as a fraction of image height
         self.declare_parameter('point_spacing_px', 50)
-        self.declare_parameter('max_extension_px', 160)      # how far an edge may be extended
         self.declare_parameter('max_telemetry_age_sec', 1.0)  # older readings are logged as NaN
         p = lambda name: self.get_parameter(name).value
 
         self.num_points = int(p('num_points'))
         self.near_y_fraction = float(p('near_y_fraction'))
         self.spacing = int(p('point_spacing_px'))
-        self.max_extension = float(p('max_extension_px'))
         self.max_age = float(p('max_telemetry_age_sec'))
 
         self.bridge = CvBridge()
         self.velocity = (math.nan, None)   # (value, time received)
         self.steering = (math.nan, None)
-        self.road_width = None             # (slope, offset): width in px = slope * y + offset
         self.last_frame_info = {}          # extra values that are not written to the CSV
 
         # A new CSV file for every run.
@@ -97,93 +89,29 @@ class RoadCenterlineNode(Node):
             return math.nan, age
         return value, age
 
-    # ------------------------------------------------------------ road edges
-    @staticmethod
-    def find_edges(mask):
-        """Left and right road edges, each as (rows, xs), or None if not visible.
-
-        Uses the widest white stretch in each row. Edges touching the side of
-        the image are skipped, because there the road continues out of view."""
-        width = mask.shape[1]
-        left_rows, left_xs, right_rows, right_xs = [], [], [], []
-        for y, row in enumerate(mask > 127):
-            xs = np.flatnonzero(row)
-            if xs.size == 0:
-                continue
-            stretches = np.split(xs, np.flatnonzero(np.diff(xs) > 1) + 1)
-            road = max(stretches, key=len)
-            if road[0] > BORDER_MARGIN:
-                left_rows.append(y)
-                left_xs.append(road[0])
-            if road[-1] < width - 1 - BORDER_MARGIN:
-                right_rows.append(y)
-                right_xs.append(road[-1])
-
-        def edge(rows, xs):
-            if len(rows) < MIN_EDGE_ROWS:
-                return None
-            return np.array(rows), np.array(xs, dtype=float)
-
-        return edge(left_rows, left_xs), edge(right_rows, right_xs)
-
-    def edge_x(self, edge, y):
-        """x of the edge at row y, extending it straight past its ends if needed."""
-        if edge is None:
-            return math.nan
-        rows, xs = edge
-        if rows[0] <= y <= rows[-1]:
-            return float(np.interp(y, rows, xs))
-        if y < rows[0]:
-            distance = rows[0] - y
-            fit_rows, fit_xs = rows[:EXTEND_FIT_ROWS], xs[:EXTEND_FIT_ROWS]
-        else:
-            distance = y - rows[-1]
-            fit_rows, fit_xs = rows[-EXTEND_FIT_ROWS:], xs[-EXTEND_FIT_ROWS:]
-        if distance > self.max_extension:
-            return math.nan
-        slope, offset = np.polyfit(fit_rows, fit_xs, 1)
-        return float(slope * y + offset)
-
-    def measure_road_width(self, left, right):
-        """Fit road width against row, using rows where both edges are visible."""
-        if left is None or right is None:
-            return
-        rows, i_left, i_right = np.intersect1d(left[0], right[0], return_indices=True)
-        widths = right[1][i_right] - left[1][i_left]
-        good = widths > 0
-        if np.count_nonzero(good) >= MIN_EDGE_ROWS:
-            self.road_width = np.polyfit(rows[good], widths[good], 1)
-
-    def road_width_at(self, y):
-        if self.road_width is None:
-            return math.nan
-        slope, offset = self.road_width
-        width = slope * y + offset
-        return width if width > 0 else math.nan
-
+    # ---------------------------------------------------------------- points
     def find_points(self, mask):
-        """List of (x, y, left_x, right_x). x is NaN where no center can be found."""
-        left, right = self.find_edges(mask)
-        self.measure_road_width(left, right)
-
+        """List of (x, y, left_x, right_x). x is NaN where the row has no road."""
+        road = mask > 0
         y_near = int((mask.shape[0] - 1) * self.near_y_fraction)
         points = []
         for i in range(self.num_points):
             y = y_near - i * self.spacing
-            xl, xr = self.edge_x(left, y), self.edge_x(right, y)
-            width = self.road_width_at(y)
-            if math.isnan(xl):
-                xl = xr - width          # stays NaN if xr or width is NaN
-            if math.isnan(xr):
-                xr = xl + width
-            x = (xl + xr) / 2 if xr > xl else math.nan
-            points.append((x, y, xl, xr))
+            xs = np.flatnonzero(road[y]) if y >= 0 else []
+            if len(xs) == 0:
+                points.append((math.nan, y, math.nan, math.nan))
+                continue
+            # Split the row into separate stretches of road and keep the widest.
+            stretches = np.split(xs, np.flatnonzero(np.diff(xs) > 1) + 1)
+            widest = max(stretches, key=len)
+            xl, xr = float(widest[0]), float(widest[-1])
+            points.append(((xl + xr) / 2, y, xl, xr))
         return points
 
     # ----------------------------------------------------------------- debug
     @staticmethod
     def draw_debug(mask, points):
-        debug = cv2.cvtColor((mask * 0.45).astype(np.uint8), cv2.COLOR_GRAY2BGR)
+        debug = cv2.cvtColor(np.where(mask > 0, 115, 0).astype(np.uint8), cv2.COLOR_GRAY2BGR)
         previous = None
         for i, (x, y, xl, xr) in enumerate(points):
             cv2.line(debug, (0, y), (debug.shape[1] - 1, y), (60, 220, 220), 1)
