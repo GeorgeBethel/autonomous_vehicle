@@ -10,17 +10,6 @@ Before committing, check the three image paths below against `ls images/` (names
 ROS 2 packages and scripts for a Yahboom ROSMASTER R2 (Ackermann) robot car that drives along a lane using a camera only.
 A YOLO segmentation model finds the drivable area, lane lines and other road objects. The lane lines are reduced to a few
 points, and a small neural network turns those points into a steering command. Everything runs on a Jetson with ROS 2.
-
-<p align="center">
-  <img src="images/road_driving.gif" width="720" alt="The robot driving along the road">
-  <br><em>The robot driving along the road.</em>
-</p>
-
-<p align="center">
-  <img src="images/Full_perception_plus_driving.gif" width="720" alt="Full perception output: segmentation masks, lane points and bird's-eye view">
-  <br><em>Full perception output on the live camera stream.</em>
-</p>
-
 The written report is in the repository: [project report (PDF)](From_Perception_to_Control__A_Modular_Vision_Based_Autonomous_Driving_System_Using_YOLO_Segmentation_and_Deep_Learning_on_a_small_scale_robot_car.pdf).
 
 ---
@@ -504,6 +493,17 @@ Keep the robot in a clear area the first time you run it. Run `python3 gamepad_d
 - **`git push` is rejected for large files:** GitHub refuses files over 100 MB. Keep videos out of git (`*.mp4` in `.gitignore`); if one was already committed, remove it from the unpushed commits before pushing.
 
 ---
+
+## Videos from testing
+<p align="center">
+  <img src="images/road_driving.gif" height="360" alt="The robot driving along the road">
+  <br><em>The robot driving along the road.</em>
+</p>
+
+<p align="center">
+  <img src="images/Full_perception_plus_driving.gif" height="360" alt="Full perception output: segmentation masks, lane points and bird's-eye view">
+  <br><em>Full perception output on the live camera stream.</em>
+</p>
 
 ## Related work
 
