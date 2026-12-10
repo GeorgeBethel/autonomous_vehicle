@@ -12,12 +12,12 @@ A YOLO segmentation model finds the drivable area, lane lines and other road obj
 points, and a small neural network turns those points into a steering command. Everything runs on a Jetson with ROS 2.
 
 <p align="center">
-  <img src="images/road_drive.gif" width="720" alt="The robot driving along the road">
+  <img src="images/road_driving.gif" width="720" alt="The robot driving along the road">
   <br><em>The robot driving along the road.</em>
 </p>
 
 <p align="center">
-  <img src="images/full_perception.gif" width="720" alt="Full perception output: segmentation masks, lane points and bird's-eye view">
+  <img src="images/Full_perception_plus_driving.gif" width="720" alt="Full perception output: segmentation masks, lane points and bird's-eye view">
   <br><em>Full perception output on the live camera stream.</em>
 </p>
 
