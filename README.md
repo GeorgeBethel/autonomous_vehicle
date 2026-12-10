@@ -343,7 +343,7 @@ With the camera running (section 5), in a new terminal:
 source /opt/ros/$ROS_DISTRO/setup.bash
 source ~/selfdrivingcar_ws/install/setup.bash
 source ~/yolo-venv/bin/activate
-python3 utils/road_segmentation_node.py /camera/color/image_raw
+python3 yolo/yoloseg_test_headless.py
 ```
 
 The node publishes one mask per class (see the topic table) and logs the classes it sees, for example `Detected: crosswalk x1, person x2`.
