@@ -490,7 +490,6 @@ Keep the robot in a clear area the first time you run it. Run `python3 gamepad_d
 - **`ModuleNotFoundError: No module named 'Rosmaster_Lib'`:** you are not on the robot, or the library is not installed for the Python you are using (section 3.5).
 - **`drive.py`: "Message has N values, but the loaded model uses K x-values":** the model files on the robot are not the ones you just trained. `drive.py` prints the full path and save time of the files it loads. Copy both the `.pt` and the `.json` from the same training run.
 - **The segmentation node lists only some of your classes:** the engine was exported from older weights. Export it again from the latest `.pt` (section 7).
-- **`git push` is rejected for large files:** GitHub refuses files over 100 MB. Keep videos out of git (`*.mp4` in `.gitignore`); if one was already committed, remove it from the unpushed commits before pushing.
 
 ---
 
